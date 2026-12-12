@@ -22,15 +22,19 @@ if pct status "$CTID" &>/dev/null || qm status "$CTID" &>/dev/null; then
   echo "ID $CTID is already in use. Pick another: CTID=141 bash $0" >&2; exit 1
 fi
 
-echo "==> Finding the latest Debian 13 template"
+# Match the host's CPU: pveam lists both amd64 and arm64 templates, and an
+# arm64 one on an x86 host fails to start with "Exec format error".
+ARCH=$(dpkg --print-architecture)
+
+echo "==> Finding the latest Debian 13 template for $ARCH"
 pveam update >/dev/null
-TEMPLATE=$(pveam available --section system | awk '/debian-13-standard/ {print $2}' | sort -V | tail -1)
-[ -n "$TEMPLATE" ] || { echo "No debian-13-standard template found" >&2; exit 1; }
+TEMPLATE=$(pveam available --section system | awk -v a="_${ARCH}." '/debian-13-standard/ && index($2, a) {print $2}' | sort -V | tail -1)
+[ -n "$TEMPLATE" ] || { echo "No debian-13-standard $ARCH template found" >&2; exit 1; }
 pveam list local | grep -q "$TEMPLATE" || pveam download local "$TEMPLATE"
 
 echo "==> Creating CT $CTID ($HOSTNAME) on $STORAGE"
 pct create "$CTID" "local:vztmpl/$TEMPLATE" \
-  --hostname "$HOSTNAME" --unprivileged 1 --features nesting=1 \
+  --hostname "$HOSTNAME" --arch "$ARCH" --unprivileged 1 --features nesting=1 \
   --cores "$CORES" --memory "$MEMORY" --swap 512 \
   --rootfs "$STORAGE:$DISK" \
   --net0 "name=eth0,bridge=$BRIDGE,ip=dhcp,ip6=auto" \

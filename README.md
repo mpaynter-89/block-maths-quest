@@ -49,8 +49,10 @@ Runs in an unprivileged Debian 13 LXC: Node and Postgres from Debian's apt, the 
 First time, on the Proxmox host as root:
 
 ```
-CTID=140 bash create-ct.sh
+CTID=140 IP=192.168.88.103/24 GW=192.168.88.1 bash create-ct.sh
 ```
+
+Leave out `IP` and `GW` for DHCP, though the address can then change. CT 140 runs on a fixed 192.168.88.103 (IPv6 off), so the game is at http://192.168.88.103/.
 
 It prints a deploy key. Add it under the repo's Settings > Deploy keys (read-only), then:
 

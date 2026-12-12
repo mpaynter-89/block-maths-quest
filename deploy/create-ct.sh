@@ -4,7 +4,9 @@
 #
 #   CTID=140 bash create-ct.sh
 #
-# Optional overrides: CTID HOSTNAME STORAGE BRIDGE CORES MEMORY DISK REPO
+# Optional overrides: CTID HOSTNAME_CT STORAGE BRIDGE CORES MEMORY DISK REPO
+# Fixed address (recommended):  IP=192.168.88.103/24 GW=192.168.88.1 bash create-ct.sh
+# Without IP it uses DHCP, and the address can change on reboot.
 set -euo pipefail
 
 CTID=${CTID:-140}
@@ -14,6 +16,14 @@ CORES=${CORES:-2}
 MEMORY=${MEMORY:-1024}
 DISK=${DISK:-8}
 REPO=${REPO:-git@github.com:mpaynter-89/block-maths-quest.git}
+IP=${IP:-}
+GW=${GW:-}
+if [ -n "$IP" ]; then
+  [ -n "$GW" ] || { echo "Set GW too, e.g. IP=$IP GW=192.168.88.1" >&2; exit 1; }
+  NET0="name=eth0,bridge=$BRIDGE,ip=$IP,gw=$GW"
+else
+  NET0="name=eth0,bridge=$BRIDGE,ip=dhcp,ip6=auto"
+fi
 # Default to the same storage as the existing hmdm container (130)
 STORAGE=${STORAGE:-$(pct config 130 2>/dev/null | sed -n 's/^rootfs: \([^:]*\):.*/\1/p')}
 STORAGE=${STORAGE:-local-lvm}
@@ -37,7 +47,7 @@ pct create "$CTID" "local:vztmpl/$TEMPLATE" \
   --hostname "$HOSTNAME" --arch "$ARCH" --unprivileged 1 --features nesting=1 \
   --cores "$CORES" --memory "$MEMORY" --swap 512 \
   --rootfs "$STORAGE:$DISK" \
-  --net0 "name=eth0,bridge=$BRIDGE,ip=dhcp,ip6=auto" \
+  --net0 "$NET0" \
   --onboot 1 --start 1 --tags "webapp" \
   --description "Block Maths Quest. Repo: $REPO. Deploy: pct exec $CTID -- bmq-deploy (auto every 5 min)"
 
@@ -96,10 +106,10 @@ chmod 755 /usr/local/sbin/bmq-deploy
 ln -sf /usr/local/sbin/bmq-deploy /usr/bin/bmq-deploy
 INNER
 
-IP=$(pct exec "$CTID" -- hostname -I | awk '{print $1}')
+ADDR=$(pct exec "$CTID" -- hostname -I | awk '{print $1}')
 cat <<EOF
 
-==> CT $CTID is ready at $IP
+==> CT $CTID is ready at $ADDR
 
 1. Add this as a read-only deploy key on the GitHub repo
    (Settings > Deploy keys > Add deploy key, leave "write access" off):
@@ -108,5 +118,5 @@ $(pct exec "$CTID" -- cat /home/bmq/.ssh/id_ed25519.pub)
 
 2. Then deploy:   pct exec $CTID -- bmq-deploy
    After that, merges to main deploy themselves within 5 minutes.
-3. Open:          http://$IP/
+3. Open:          http://$ADDR/
 EOF

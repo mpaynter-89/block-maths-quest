@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Block Maths Quest</title>
+<meta name="claude:search" content="A maths adventure game for young kids set in a blocky mining and crafting world. Players answer adding, place value, times tables, money, time and fraction questions to crack ore blocks, craft tools that open new zones, and build with the blocks they earn. Pixel-art landscape, big on-screen number pad, difficulty that adapts, and a parents' progress page. Like a voxel sandbox game crossed with maths practice.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#8fd0f5,#0c1630);--ink:light-dark(#1d1d1d,#f1f1ec);--panel:light-dark(#fbfbf6,#1c2333);--edge:light-dark(#2a2a2a,#05070d);--soft:light-dark(#e6eae1,#2a3347);--grass:light-dark(#5aa83c,#2f6e2c);--dirt:light-dark(#8a5a32,#4a311d);--acc:#ffcc33;--good:#2f9e44;--bad:#d9480f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:600 18px/1.45 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,button,.px{font-family:"Pixelify Sans",Nunito,system-ui,sans-serif}
+button{font-size:18px;min-height:44px;cursor:pointer;color:var(--ink);background:var(--panel);border:3px solid var(--edge);box-shadow:inset -3px -3px 0 rgba(0,0,0,.18),inset 3px 3px 0 rgba(255,255,255,.3);padding:6px 14px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.5;cursor:not-allowed}
+.band{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1;font-weight:800;margin:0 3px}.fr i{font-style:normal;border-top:3px solid currentColor;padding-top:2px;margin-top:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="band">
+<style>
+header{background:#3b3b3b;color:#f4f4f4;padding-block:10px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;border-bottom:4px solid #1a1a1a}
+header h1{font-size:clamp(26px,4vw,36px);margin:0;line-height:1.05;color:#fff}
+#lvl{display:flex;align-items:center;gap:8px;font:700 17px "Pixelify Sans",sans-serif}
+#xpbar{width:110px;height:14px;background:#1a1a1a;border:2px solid #111}
+#xpbar i{display:block;height:100%;background:var(--acc);width:0;transition:width .3s}
+#inv{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+.chip{display:flex;align-items:center;gap:5px;background:#262626;color:#fff;padding:3px 8px 3px 4px;border:2px solid #111;font:700 17px "Pixelify Sans",sans-serif}
+.chip svg{width:22px;height:22px;display:block}
+</style>
+<h1>Block Maths Quest</h1>
+<div id="lvl"><span id="lvltxt">Level 1</span><div id="xpbar"><i></i></div></div>
+<div id="inv"></div>
+</header>
+
+<nav class="band">
+<style>
+nav{display:flex;gap:8px;flex-wrap:wrap;padding-block:10px;background:#2b2b2b}
+nav button{flex:1 1 auto}
+nav button[aria-pressed=true]{background:var(--acc);color:#1d1d1d}
+</style>
+<button id="t-map" data-v="map">Map</button><button id="t-craft" data-v="craft">Craft</button><button id="t-build" data-v="build">Build</button><button id="t-parent" data-v="parent">Parents</button>
+</nav>
+
+<main>
+<section id="v-map">
+<style>
+#v-map{--sky1:light-dark(#62b6ee,#0a1531);--sky2:light-dark(#c4e9ff,#2a4272);--hill1:light-dark(#a8d3e6,#22365a);--hill2:light-dark(#6fb55a,#1d4a35);--leaf:light-dark(#3f8f2f,#21492a);--leaf2:light-dark(#5cb544,#2c6334);--leafd:light-dark(#2f7424,#153419);--trunk:light-dark(#6b4423,#3d2714);--cloud:light-dark(#ffffff,#33476e);--star:light-dark(transparent,#f4f6ff);--sunc:light-dark(#ffd84a,#e6eaf4)}
+#scene{display:block;width:100%;height:clamp(190px,36vh,360px)}
+#zonesband{background:var(--dirt);padding-block:18px 36px}
+#zonesband h2{color:#fff;margin:0;font-size:clamp(26px,3.6vw,36px);line-height:1.05;text-shadow:2px 2px 0 #00000066}
+#goal{color:#fff;margin:6px 0 16px;font-size:18px}
+#goal b{color:var(--acc)}
+.zones{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:14px}
+.zone{display:grid;grid-template-columns:64px minmax(0,1fr);gap:2px 14px;align-items:center;text-align:left;padding:12px;border-width:4px;font-family:Nunito,sans-serif}
+.zone svg{width:64px;height:64px;grid-row:span 3;display:block}
+.zone h3{margin:0;font-size:22px;line-height:1.1}
+.zone p{margin:0;font-size:16px}
+.zone .lv{font-weight:800;color:light-dark(#7a5a00,#ffd866)}
+.zone.locked{opacity:.72;filter:grayscale(.6)}
+.zone.locked .lv{color:inherit}
+</style>
+<svg id="scene" viewBox="0 0 800 300" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A blocky landscape with hills, trees and a miner ready to dig">
+<defs><linearGradient id="skyg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--sky1)"/><stop offset="1" style="stop-color:var(--sky2)"/></linearGradient></defs>
+<rect width="800" height="300" fill="url(#skyg)"/>
+<g style="fill:var(--star)"><rect x="40" y="30" width="4" height="4"/><rect x="120" y="70" width="3" height="3"/><rect x="210" y="22" width="4" height="4"/><rect x="300" y="60" width="3" height="3"/><rect x="390" y="28" width="4" height="4"/><rect x="470" y="80" width="3" height="3"/><rect x="540" y="40" width="4" height="4"/><rect x="610" y="100" width="3" height="3"/><rect x="740" y="30" width="4" height="4"/><rect x="770" y="90" width="3" height="3"/></g>
+<rect x="660" y="34" width="54" height="54" style="fill:var(--sunc)"/><rect x="670" y="44" width="34" height="34" fill="#fff" opacity=".35"/>
+<g style="fill:var(--cloud)" opacity=".9"><rect x="90" y="50" width="96" height="22"/><rect x="110" y="36" width="48" height="16"/><rect x="420" y="70" width="120" height="20"/><rect x="450" y="56" width="56" height="16"/></g>
+<path style="fill:var(--hill1)" d="M0 215V150h60v-20h80v-20h80v30h80v-20h80v30h80v-25h100v-25h80v35h80v-20h80v100z"/>
+<g id="trees"></g>
+<path style="fill:var(--hill2)" d="M0 240v-40h100v-15h100v20h130v-15h120v20h110v-15h140v10h100v35z"/>
+<rect y="226" width="800" height="12" style="fill:var(--grass)"/>
+<rect y="238" width="800" height="62" style="fill:var(--dirt)"/>
+<path id="dl" stroke="#000" stroke-opacity=".18" stroke-width="2" fill="none"/>
+<g id="sh"></g>
+</svg>
+<div id="zonesband" class="band">
+<h2 id="greet">Where are we mining today?</h2>
+<p id="goal"></p>
+<div class="zones" id="zones"></div>
+</div>
+</section>
+
+<section id="v-play" hidden>
+<style>
+#play{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);min-height:calc(100vh - 130px)}
+#mine{position:relative;background:linear-gradient(var(--m1),var(--m2));display:flex;align-items:flex-end;justify-content:center;gap:6%;padding:90px 16px 0;min-height:250px;overflow:hidden}
+#mine .floor{position:absolute;left:0;right:0;bottom:0;height:30px;background:var(--mf);box-shadow:inset 0 6px 0 rgba(255,255,255,.15)}
+#mine h2{position:absolute;top:12px;left:16px;right:16px;margin:0;color:#fff;font-size:clamp(24px,3vw,32px);line-height:1.05;text-shadow:2px 2px 0 #000}
+#hits{position:absolute;top:52px;left:16px;color:#fff;font:700 17px "Pixelify Sans",sans-serif;text-shadow:2px 2px 0 #000}
+#hero2{width:clamp(64px,10vw,104px);position:relative;z-index:1;margin-bottom:30px;animation:bob 1.2s steps(2) infinite}
+#hero2 svg,#blk>svg:first-child{display:block;width:100%;height:auto}
+#blk{width:clamp(120px,18vw,190px);position:relative;z-index:1;margin-bottom:30px;filter:drop-shadow(6px 6px 0 rgba(0,0,0,.3))}
+#blk .ck{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#111;stroke-width:.32;stroke-linecap:square}
+#blk.hit{animation:shake .25s}
+@keyframes bob{50%{transform:translateY(-5px)}}
+@keyframes shake{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+.pt{position:absolute;width:16px;height:16px;z-index:2;animation:fly .8s ease-out forwards}
+@keyframes fly{to{transform:translate(var(--dx),var(--dy));opacity:0}}
+#qbox{background:var(--panel);padding:20px max(3vw,16px) 30px;border-left:4px solid var(--edge)}
+#qtext{font-size:clamp(23px,3vw,30px);font-weight:800;line-height:1.3;margin:0 0 14px}
+#qvis{margin-bottom:14px}
+#qvis:empty{display:none}
+#disp{font:700 42px "Pixelify Sans",sans-serif;background:var(--soft);border:3px solid var(--edge);min-height:66px;padding:4px 16px;text-align:right;margin-bottom:10px;max-width:360px}
+#pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:360px}
+#pad button{font-size:30px;min-height:58px}
+#pad .go{background:var(--good);color:#fff}
+#choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:560px}
+#choices button{font:800 24px Nunito,sans-serif;min-height:72px}
+#fb{padding:14px 16px;border:3px solid var(--edge);max-width:560px}
+#fb.ok{background:light-dark(#d3f9d8,#173d22)}#fb.no{background:light-dark(#ffe8cc,#4a2a12)}
+#fb h3{margin:0 0 6px;font-size:28px;line-height:1.1}
+#fb p{margin:0 0 8px}
+.note{font-weight:800;color:light-dark(#7a5a00,#ffd866)}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+#hint{margin-top:12px;font-size:18px;background:var(--soft);padding:10px 14px;border-left:6px solid var(--acc);max-width:560px}
+.arr{display:inline-grid;gap:4px}.arr i{width:20px;height:20px;background:#b9b9c2;box-shadow:inset -3px -3px 0 #7c7c88,inset 3px 3px 0 #ececf2}
+.money{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.pile{display:flex;flex-wrap:wrap;gap:4px;max-width:420px}
+.grp{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}.grp span{display:flex;flex-wrap:wrap;gap:2px;border:3px dashed currentColor;padding:4px;max-width:110px}
+.pv{border-collapse:collapse;margin-top:8px;font-size:16px}.pv td,.pv th{border:2px solid var(--edge);padding:4px 10px;text-align:center}.pv td{font:700 26px "Pixelify Sans",sans-serif}
+@media(max-width:760px){#play{grid-template-columns:minmax(0,1fr);min-height:0}#qbox{border-left:0;border-top:4px solid var(--edge)}#mine{min-height:230px}}
+</style>
+<div id="play">
+<div id="mine"><h2 id="zname"></h2><div id="hits"></div><div id="hero2"></div><div id="blk"></div><div class="floor"></div></div>
+<div id="qbox">
+<p id="qtext" aria-live="polite"></p>
+<div id="qvis"></div>
+<div id="ans"></div>
+<div class="row"><button id="hintb">Hint</button><button id="backb">Back to map</button></div>
+<div id="hint" hidden></div>
+</div>
+</div>
+</section>
+
+<section id="v-craft" class="band" hidden>
+<style>
+#v-craft,#v-build,#v-parent{padding-block:22px 40px;background:var(--dirt);color:#fff}
+#v-craft h2,#v-build h2,#v-parent h2{margin:0 0 6px;font-size:clamp(28px,3.6vw,38px);line-height:1.05}
+.lead{margin:0 0 18px;max-width:68ch}
+.recipes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:14px}
+.rc{background:var(--panel);color:var(--ink);border:4px solid var(--edge);padding:14px;display:grid;grid-template-columns:64px minmax(0,1fr);gap:6px 14px;align-items:start}
+.rc>svg{width:64px;height:64px;background:var(--soft);padding:6px;border:3px solid var(--edge)}
+.rc h3{margin:0;font-size:22px;line-height:1.1}
+.rc p{margin:0;font-size:16px}
+.cost{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+.cost .chip.short{background:#7a2a12}
+.rc button{grid-column:1/-1}
+.rc.made{outline:4px solid var(--acc);outline-offset:-4px}
+</style>
+<h2>Crafting table</h2>
+<p class="lead">Spend the resources you mine. Tools open new zones on the map. Trophies are just for showing off.</p>
+<div class="recipes" id="recipes"></div>
+</section>
+
+<section id="v-build" class="band" hidden>
+<style>
+#pal{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+#pal button{display:flex;align-items:center;gap:8px}
+#pal button svg{width:28px;height:28px;display:block}
+#pal button[aria-pressed=true]{background:var(--acc);color:#1d1d1d}
+#grid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));max-width:620px;background:linear-gradient(#7cc4f2,#c4e9ff);border:4px solid #1a1a1a}
+#grid button{aspect-ratio:1;min-height:0;padding:0;border:1px solid rgba(255,255,255,.25);box-shadow:none;background:transparent}
+#grid button svg{display:block;width:100%;height:100%}
+</style>
+<h2>Build your base</h2>
+<p class="lead">Pick a block, then tap the sky to place it. Use Pick up to take a block back.</p>
+<div id="pal"></div>
+<div id="grid"></div>
+</section>
+
+<section id="v-parent" class="band" hidden>
+<style>
+.ptab{background:var(--panel);color:var(--ink);border:4px solid var(--edge);padding:6px 14px;max-width:980px}
+.ptab .r{display:grid;grid-template-columns:minmax(0,2fr) 110px minmax(0,1.2fr);gap:8px 16px;align-items:center;padding:12px 0;border-bottom:2px solid var(--soft)}
+.ptab .r:last-child{border-bottom:0}
+.ptab h3{margin:0;font-size:20px}
+.ptab p{margin:2px 0 0;font-size:15px}
+.acc{height:16px;background:var(--soft);border:2px solid var(--edge)}.acc i{display:block;height:100%;background:var(--good)}
+.ptab small{font-size:15px}
+select,input[type=text]{font:600 16px Nunito,sans-serif;min-height:44px;padding:6px 10px;border:3px solid var(--edge);background:var(--panel);color:var(--ink);max-width:100%}
+.set{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;margin:22px 0}
+.set label{display:flex;gap:10px;align-items:center}
+#rconf{background:#7a2a12;padding:12px 14px;border:3px solid #1a1a1a;max-width:640px}
+@media(max-width:600px){.ptab .r{grid-template-columns:minmax(0,1fr) 100px}.ptab .r>div:last-child{grid-column:1/-1}}
+</style>
+<h2>Parents' corner</h2>
+<p class="lead">Year 3 Australian Curriculum maths, six topics. Each topic has three levels. Five right in a row moves that topic up a level (and bigger loot drops). Two wrong in a row moves it back down. Set levels by hand here if you want.</p>
+<div class="ptab" id="ptab"></div>
+<div class="set">
+<label for="pname">Player name <input type="text" id="pname" maxlength="20" placeholder="Builder"></label>
+<label for="psnd"><input type="checkbox" id="psnd" style="width:24px;height:24px"> Sound effects</label>
+<button id="resetb">Reset all progress</button>
+</div>
+<div id="rconf" hidden><p style="margin:0 0 10px">This wipes resources, crafted items, the base and all scores on this device. Go ahead?</p><div class="row" style="margin:0"><button id="ryes">Yes, reset</button><button id="rno">Cancel</button></div></div>
+<p class="lead" style="margin-top:18px">Progress saves in this browser on this device only.</p>
+</section>
+</main>
+
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<style>#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1d1d1d;color:#fff;border:3px solid var(--acc);padding:10px 18px;font:700 18px "Pixelify Sans",sans-serif;z-index:9;max-width:calc(100vw - 32px);text-align:center}</style>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const r=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const pick=a=>a[r(0,a.length-1)];
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=r(0,i);[a[i],a[j]]=[a[j],a[i]]}return a};
+const F=(n,d)=>`<span class="fr"><b>${n}</b><i>${d}</i></span>`;
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+
+/* ---------- pixel art ---------- */
+function rng(seed){return()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const ORE={iron:['#d8af93','#f3d6bf'],gold:['#f5d33b','#fff59a'],emerald:['#17c45c','#8ff5b4'],diamond:['#45e1e6','#c9fdff']};
+const COL={wood:'#6b4423',stone:'#8e8e8e',emerald:'#17c45c',iron:'#d8af93',gold:'#f5d33b',diamond:'#45e1e6'};
+const SPOTS=new Set(['1,1','2,1','5,2','6,2','6,3','2,5','3,5','5,6','1,4','4,3']);
+function block(type,seed=7){
+  const R=rng(seed*97+type.length*31);let s='';
+  const st=type=='diamond'?['#5c5c66','#4d4d57','#6a6a74','#45454e']:['#7d7d7d','#8e8e8e','#6c6c6c','#9a9a9a'];
+  const o=ORE[type];
+  for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+    let c;
+    if(type=='wood')c=x%3==0?'#5a3818':(R()<.3?'#8a6038':'#6b4423');
+    else{c=st[Math.floor(R()*4)];if(o&&SPOTS.has(x+','+y))c=o[(x+y)%2]}
+    s+=`<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${c}"/>`;
+  }
+  return `<svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true">${s}<path d="M0 0h8v.4H.4V8H0z" fill="#fff" opacity=".18"/><path d="M8 8H0v-.4h7.6V0H8z" fill="#000" opacity=".25"/></svg>`;
+}
+function sprite(rows,cols){
+  let s='';rows.forEach((row,y)=>[...row].forEach((ch,x)=>{if(cols[ch])s+=`<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${cols[ch]}"/>`}));
+  return `<svg viewBox="0 0 ${rows[0].length} ${rows.length}" shape-rendering="crispEdges" aria-hidden="true">${s}</svg>`;
+}
+const HERO=["..YYYY..",".YYLLYY.",".YYYYYY.",".SSSSSS.",".SESSES.",".SSSSSS.","..SSSS..","TTTTTTTT","STTTTTTS","S.BBBB.S",".PPPPPP.",".KK..KK."];
+const HC={Y:'#f2c230',L:'#fffbe0',S:'#e8b48a',E:'#2b1d14',T:'#1f9e8f',B:'#5a3818',P:'#3c4f8f',K:'#3a2a1e'};
+const ICON={
+  pick:["HHHHHHHHH","H...W...H","....W....","....W....","....W....","....W....","....W...."],
+  chest:["WWWWWWWW","WDDDDDDW","WWWGGWWW","WDDGGDDW","WDDDDDDW","WWWWWWWW"],
+  hook:["...HH...","...H....","...H....","H..H..H.",".H.H.H..","..HHH..."],
+  lantern:["...KK...","..K..K..",".KKKKKK.",".KYYYYK.",".KYLLYK.",".KYYYYK.",".KKKKKK."],
+  sword:["......HH",".....HHH","....HHH.","W..HHH..",".WHHH...","..W.....",".W.W...."],
+  crown:["G..G..G","GG.G.GG","GGGGGGG","GCGGGCG","GGGGGGG"]
+};
+
+/* ---------- world data ---------- */
+const RES=['wood','stone','emerald','iron','gold','diamond'];
+const RN={wood:'wood',stone:'stone',emerald:'emerald',iron:'iron',gold:'gold',diamond:'diamond'};
+const ZONES=[
+  {id:'add',name:'Whispering Forest',topic:'Adding and taking away',res:'wood',need:null,c:['#62b6ee','#c4e9ff','#5aa83c'],about:'Adding and subtracting within 20, then to 100, then into the hundreds. Jump-to-ten and split strategies.'},
+  {id:'place',name:'Grey Rock Quarry',topic:'Place value',res:'stone',need:'woodpick',c:['#8fa6ba','#dfe7ee','#7d7d7d'],about:'Tens and ones, then numbers to 10 000: value of each digit, expanded form, 10/100/1000 more or less.'},
+  {id:'money',name:'Riverside Market',topic:'Money',res:'emerald',need:'cart',c:['#f29a5c','#ffe0b3','#5aa83c'],about:'Counting Australian coins, then coins and notes in dollars, then working out change.'},
+  {id:'mult',name:'Echo Caves',topic:'Times tables and sharing',res:'iron',need:'stonepick',c:['#1d2230','#3a4256','#45454e'],about:'2, 5 and 10 times tables with arrays, then 3 and 4 tables, sharing (division) and missing numbers.'},
+  {id:'time',name:'Clockwork Tower',topic:'Telling the time',res:'gold',need:'hook',c:['#41558f','#e9a39c','#6c6c6c'],about:"Analogue clocks: o'clock and half past, then quarter past and to, then to five minutes."},
+  {id:'frac',name:'Crystal Deep',topic:'Fractions',res:'diamond',need:'lantern',c:['#0b2c3d','#1f6f7a','#3b3b48'],about:'Halves and quarters of shapes, then thirds, fifths and eighths, then fractions of a collection.'}
+];
+const RECIPES=[
+  {id:'woodpick',name:'Wooden pickaxe',icon:'pick',ic:{H:'#a0763f',W:'#5a3818'},cost:{wood:3},opens:'place'},
+  {id:'cart',name:'Market cart',icon:'chest',ic:{W:'#5a3818',D:'#a0763f',G:'#9a9a9a'},cost:{wood:5,stone:2},opens:'money'},
+  {id:'stonepick',name:'Stone pickaxe',icon:'pick',ic:{H:'#8e8e8e',W:'#5a3818'},cost:{stone:4,wood:2},opens:'mult'},
+  {id:'hook',name:'Grappling hook',icon:'hook',ic:{H:'#c9ccd2'},cost:{iron:4,emerald:3},opens:'time'},
+  {id:'lantern',name:'Glow lantern',icon:'lantern',ic:{K:'#3b3b3b',Y:'#f5d33b',L:'#fff7c2'},cost:{gold:3,iron:3},opens:'frac'},
+  {id:'sword',name:'Iron sword',icon:'sword',ic:{H:'#d9dce2',W:'#5a3818'},cost:{iron:6,wood:2}},
+  {id:'dpick',name:'Diamond pickaxe',icon:'pick',ic:{H:'#45e1e6',W:'#5a3818'},cost:{diamond:5,gold:2}},
+  {id:'crown',name:'Crown of the Deep',icon:'crown',ic:{G:'#f5d33b',C:'#45e1e6'},cost:{diamond:6,gold:4,emerald:4}}
+];
+
+/* ---------- question generators ---------- */
+function mcFrom(ans,cands){const set=[ans];for(const c of cands){if(set.length>=4)break;if(c!=null&&!set.includes(c))set.push(c)}return shuf(set)}
+const PLACE={10:'tens',100:'hundreds',1000:'thousands'};
+const COLS=['ones','tens','hundreds','thousands'];
+function pv(n){const s=String(n),h=['Thousands','Hundreds','Tens','Ones'].slice(4-s.length);return `<table class="pv"><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr><tr>${[...s].map(d=>`<td>${d}</td>`).join('')}</tr></table>`}
+const arr=(rows,cols)=>`<div class="arr" style="grid-template-columns:repeat(${cols},20px)">${'<i></i>'.repeat(rows*cols)}</div>`;
+const GEM='<svg viewBox="0 0 10 10" width="24" height="24" aria-hidden="true"><path d="M2.5 1h5L10 4 5 9.5 0 4z" fill="#45e1e6" stroke="#1b9aa0" stroke-width=".8"/><path d="M2.5 1 4 4h2l1.5-3" fill="#c9fdff"/></svg>';
+
+function coin(v){
+  if(v>=500){const c={500:'#d978b0',1000:'#3f8fd2',2000:'#e06a4f',5000:'#e5bd3a'}[v];
+    return `<svg viewBox="0 0 120 60" width="118" height="59" role="img" aria-label="$${v/100} note"><rect x="2" y="2" width="116" height="56" rx="6" fill="${c}" stroke="#333" stroke-width="2"/><rect x="10" y="10" width="28" height="40" rx="3" fill="#fff" opacity=".4"/><text x="80" y="40" font-size="26" font-weight="800" text-anchor="middle" fill="#1d1d1d" font-family="Nunito,sans-serif">$${v/100}</text></svg>`}
+  const gold=v>=100,sz={5:36,10:42,20:54,50:56,100:50,200:42}[v],R=sz/2-2,lab=gold?`$${v/100}`:`${v}c`;
+  const f=gold?'#e2b33c':'#cfd2d8',s=gold?'#9c7417':'#868a92';
+  const shape=v==50?`<polygon points="${Array.from({length:12},(_,i)=>{const a=i*Math.PI/6+Math.PI/12;return (sz/2+R*Math.cos(a)).toFixed(1)+','+(sz/2+R*Math.sin(a)).toFixed(1)}).join(' ')}" fill="${f}" stroke="${s}" stroke-width="2"/>`:`<circle cx="${sz/2}" cy="${sz/2}" r="${R}" fill="${f}" stroke="${s}" stroke-width="2"/>`;
+  return `<svg viewBox="0 0 ${sz} ${sz}" width="${sz}" height="${sz}" role="img" aria-label="${lab} coin">${shape}<text x="${sz/2}" y="${sz/2+6}" font-size="${sz<40?13:16}" font-weight="800" text-anchor="middle" fill="#1d1d1d" font-family="Nunito,sans-serif">${lab}</text></svg>`;
+}
+function clock(h,m){
+  const a=((h%12)+m/60)*30*Math.PI/180,b=m*6*Math.PI/180;
+  const nums=Array.from({length:12},(_,i)=>{const t=(i+1)*Math.PI/6;return `<text x="${(72*Math.sin(t)).toFixed(1)}" y="${(-72*Math.cos(t)+7).toFixed(1)}" text-anchor="middle" font-size="20" font-weight="800" fill="#1d1d1d" font-family="Nunito,sans-serif">${i+1}</text>`}).join('');
+  const ticks=Array.from({length:60},(_,i)=>{const t=i*Math.PI/30,l=i%5?84:80;return `<line x1="${(88*Math.sin(t)).toFixed(1)}" y1="${(-88*Math.cos(t)).toFixed(1)}" x2="${(l*Math.sin(t)).toFixed(1)}" y2="${(-l*Math.cos(t)).toFixed(1)}" stroke="#555" stroke-width="${i%5?1:3}"/>`}).join('');
+  return `<svg viewBox="-100 -100 200 200" width="190" height="190" role="img" aria-label="Analogue clock"><circle r="95" fill="#fffdf5" stroke="#2a2a2a" stroke-width="7"/>${ticks}${nums}<line x2="${(46*Math.sin(a)).toFixed(1)}" y2="${(-46*Math.cos(a)).toFixed(1)}" stroke="#2a2a2a" stroke-width="9" stroke-linecap="round"/><line x2="${(70*Math.sin(b)).toFixed(1)}" y2="${(-70*Math.cos(b)).toFixed(1)}" stroke="#d9480f" stroke-width="5" stroke-linecap="round"/><circle r="6" fill="#2a2a2a"/></svg>`;
+}
+function bar(n,d){return `<svg viewBox="0 0 ${d*40+4} 54" width="${Math.min(340,d*48)}" role="img" aria-label="A bar cut into ${d} equal parts">${Array.from({length:d},(_,i)=>`<rect x="${2+i*40}" y="2" width="40" height="50" fill="${i<n?'#45e1e6':'#fff'}" stroke="#2a2a2a" stroke-width="3"/>`).join('')}</svg>`}
+function pie(n,d){
+  const P=(t)=>[(60+56*Math.sin(t)).toFixed(2),(60-56*Math.cos(t)).toFixed(2)];
+  const sl=Array.from({length:d},(_,i)=>{const t0=i*2*Math.PI/d,t1=(i+1)*2*Math.PI/d,[x0,y0]=P(t0),[x1,y1]=P(t1);return `<path d="M60 60L${x0} ${y0}A56 56 0 0 1 ${x1} ${y1}Z" fill="${i<n?'#45e1e6':'#fff'}" stroke="#2a2a2a" stroke-width="3" stroke-linejoin="round"/>`}).join('');
+  return `<svg viewBox="0 0 120 120" width="150" height="150" role="img" aria-label="A circle cut into ${d} equal parts">${sl}</svg>`;
+}
+
+const GEN={
+  add(l){
+    let a,b,op=Math.random()<.55?'+':'−';
+    if(l==1){if(op=='+'){a=r(3,12);b=r(2,Math.min(9,20-a))}else{a=r(11,20);b=r(2,9)}}
+    else if(l==2){const k=r(0,2);
+      if(k==0){op='+';a=r(21,88);b=r(3,9)}
+      else if(k==1){a=r(31,79);b=10*r(1,2)}
+      else{op='−';a=r(31,95);b=r(3,9)}}
+    else{const k=r(0,2);
+      if(k==0){op='+';a=r(15,59);b=r(15,39)}
+      else if(k==1){op='−';a=r(52,99);b=r(12,a-11)}
+      else{op='+';a=r(12,88)*10+r(0,9);b=10*r(2,9)}}
+    const ans=op=='+'?a+b:a-b;
+    const text=Math.random()<.4?(op=='+'?`You chopped ${a} logs, then ${b} more. How many logs now?`:`You had ${a} logs and used ${b} to build a bridge. How many are left?`):`${a} ${op} ${b} = ?`;
+    const o=b%10,t=b-o;let ex,hint;
+    if(b<10){
+      if(op=='+'){const need=(10-a%10)%10;ex=need&&b>need?`${a} + ${need} = ${a+need}, then + ${b-need} more = ${ans}.`:`${a} + ${b} = ${ans}.`}
+      else{const back=a%10;ex=back&&b>back?`${a} − ${back} = ${a-back}, then − ${b-back} more = ${ans}.`:`${a} − ${b} = ${ans}.`}
+      hint=ex.includes('then')?(op=='+'?'Jump to the next ten first, then add what is left.':'Jump back to the ten first, then take away what is left.'):(op=='+'?'Start at the bigger number and count on.':'Start at the bigger number and count back.');
+    }else{ex=o&&t?`${a} ${op} ${t} = ${op=='+'?a+t:a-t}, then ${op} ${o} = ${ans}.`:`${a} ${op} ${b} = ${ans}.`;hint='Split the second number into tens and ones. Do the tens first, then the ones.'}
+    return {type:'num',text,ans,ex,hint};
+  },
+  place(l){
+    const k=r(0,2);
+    if(l==1){const n=r(12,98),t=Math.floor(n/10),o=n%10;
+      if(k==0)return {type:'num',text:`How many tens are in ${n}?`,ans:t,hint:'The left digit tells you how many tens.',hv:pv(n),ex:`${n} is ${t} tens and ${o} ones.`};
+      if(k==1)return {type:'num',text:`${t*10} + ${o} = ?`,ans:n,hint:'Tens go in the tens column. Ones go in the ones column.',ex:`${t} tens and ${o} ones make ${n}.`};
+      const m=r(12,89);return {type:'num',text:`What is 10 more than ${m}?`,ans:m+10,hint:'Only the tens digit changes. Add one more ten.',ex:`${m} + 10 = ${m+10}.`};}
+    const n=l==2?r(101,999):r(1001,9999),s=String(n);
+    if(k==0){
+      const idx=[...s].map((_,i)=>i).filter(i=>s[i]!='0'&&s.indexOf(s[i])==s.lastIndexOf(s[i]));
+      if(!idx.length)return GEN.place(l);
+      const i=pick(idx),dg=+s[i],p=s.length-1-i,w=dg*10**p;
+      return {type:'num',text:`What is the ${dg} worth in ${n}?`,ans:w,hint:'Find which column the digit sits in: ones, tens, hundreds or thousands.',hv:pv(n),ex:`The ${dg} is in the ${COLS[p]} column, so it is worth ${w}.`};
+    }
+    if(k==1){const parts=[...s].map((c,i)=>+c*10**(s.length-1-i)).filter(v=>v);
+      return {type:'num',text:`${parts.join(' + ')} = ?`,ans:n,hint:'Put each part in its own column. A column with nothing in it gets a 0.',hv:pv(n).replace(/<td>\d<\/td>/g,'<td>?</td>'),ex:`${parts.join(' + ')} = ${n}.`};}
+    const step=l==2?pick([10,100]):pick([10,100,1000]),up=Math.random()<.6&&n+step<10**s.length,v=up?n+step:n-step;
+    return {type:'num',text:`What is ${step} ${up?'more':'less'} than ${n}?`,ans:v,hint:`Change the ${PLACE[step]} digit. Careful if it goes past 9 or below 0!`,ex:`${n} ${up?'+':'−'} ${step} = ${v}.`};
+  },
+  mult(l){
+    const t=pick(l==1?[2,5,10]:[2,3,4,5,10]),k=r(l==1?1:2,10),p=t*k;
+    let kind=l==1?pick(['arr','mul']):l==2?pick(['mul','mul','div','arr']):pick(['mul','div','miss']);
+    if(kind=='arr'&&p>50)kind='mul';
+    const skip=Array.from({length:k},(_,i)=>t*(i+1)).join(', ');
+    if(kind=='arr')return {type:'num',text:`${k} row${k>1?'s':''} of ${t} iron blocks. How many blocks?`,ans:p,vis:arr(k,t),hint:`Count by ${t}s, one row at a time.`,ex:`${k} × ${t} = ${p}. Count by ${t}s: ${skip}.`};
+    if(kind=='mul')return {type:'num',text:`${k} × ${t} = ?`,ans:p,hint:`Count by ${t}s, ${k} times.`,ex:`Count by ${t}s: ${skip}. So ${k} × ${t} = ${p}.`};
+    if(kind=='div')return {type:'num',text:Math.random()<.5?`${p} ÷ ${t} = ?`:`Share ${p} iron ingots equally into ${t} chests. How many in each chest?`,ans:k,hint:`Think: ${t} times what makes ${p}?`,ex:`${t} × ${k} = ${p}, so ${p} ÷ ${t} = ${k}.`};
+    return {type:'num',text:`${t} × ? = ${p}`,ans:k,hint:`Count by ${t}s until you reach ${p}. How many jumps?`,ex:`Count by ${t}s: ${skip}. That is ${k} jumps, so ${t} × ${k} = ${p}.`};
+  },
+  money(l){
+    const fm=c=>c<100&&l==1?`${c}c`:`$${(c/100).toFixed(2)}`;
+    if(l<3){
+      const V=l==1?[5,10,20,50]:[10,20,50,100,200,500];let items,tot;
+      do{items=Array.from({length:r(2,4)},()=>pick(V)).sort((a,b)=>b-a);tot=items.reduce((s,v)=>s+v,0)}while(l==1&&tot>=100);
+      const d=l==1?[5,10,-5,-10,20,-20]:[10,-10,50,-50,100,-100,20];
+      return {type:'mc',text:'How much money is this?',vis:`<div class="money">${items.map(coin).join('')}</div>`,ans:fm(tot),choices:mcFrom(fm(tot),shuf(d).map(x=>tot+x>0?fm(tot+x):null)),hint:'Start with the biggest money, then count on.',ex:`${items.map(fm).join(' + ')} = ${fm(tot)}.`};
+    }
+    const price=r(24,196)*5,pay=price<500?500:1000,c=pay-price,thing=pick(['a torch','a fishing rod','a bucket','a saddle','a map','a compass']);
+    return {type:'mc',text:`${cap(thing)} costs ${fm(price)}. You pay with a ${fm(pay).replace('.00','')} note. How much change do you get?`,vis:`<div class="money">${coin(pay)}</div>`,ans:fm(c),choices:mcFrom(fm(c),shuf([10,-10,100,-100,50,-50,5]).map(x=>c+x>0?fm(c+x):null)),hint:'Count up from the price to the money you paid. Get to the next whole dollar first.',ex:`${fm(pay)} − ${fm(price)} = ${fm(c)}. Check: ${fm(price)} + ${fm(c)} = ${fm(pay)}.`};
+  },
+  time(l){
+    const h=r(1,12),m=l==1?pick([0,30]):l==2?pick([0,15,30,45]):r(0,11)*5,nh=h%12+1,ph=h==1?12:h-1;
+    const say=(H,M)=>l==3?`${H}:${String(M).padStart(2,'0')}`:M==0?`${H} o'clock`:M==30?`half past ${H}`:M==15?`quarter past ${H}`:M==45?`quarter to ${H%12+1}`:`${H}:${String(M).padStart(2,'0')}`;
+    const ans=say(h,m);
+    let c;
+    if(l==1)c=[[ph,m],[nh,m],[h,m?0:30],[nh,m?0:30]];
+    else if(l==2)c=[[h,(m+30)%60],[h,(60-m)%60],[nh,m],[ph,m]];
+    else c=[[m/5||12,(h%12)*5],...shuf([[h,(m+5)%60],[h,(m+55)%60],[nh,m],[ph,m]])];
+    const ex=m==0?`The long hand is on the 12, so it is exactly ${h} o'clock${l==3?` (${ans})`:''}.`:`The long hand is on the ${m/5}: that is ${m} minutes past. The short hand has just passed the ${h}. So it is ${ans}.`;
+    return {type:'mc',text:'What time does the clock show?',vis:clock(h,m),ans,choices:mcFrom(ans,c.map(([H,M])=>say(H,M))),hint:l<3?'The long hand shows the minutes. The short hand shows the hour.':'Count by 5s from the 12 to the long hand. The short hand shows the hour it has just passed.',ex};
+  },
+  frac(l){
+    if(l<3){
+      const d=l==1?pick([2,4,4]):pick([3,5,8,4]),n=r(1,d-1),ans=`${n}/${d}`;
+      const c=[[d-n,d],[n,d-n],[1,d],[n,d+1],[n+1,d],[n,d*2]].filter(([a,b])=>a>0&&b>a).map(([a,b])=>`${a}/${b}`);
+      return {type:'mc',text:'What fraction is shaded?',vis:Math.random()<.5?bar(n,d):pie(n,d),ans,choices:mcFrom(ans,c),hint:'Count all the equal parts: that number goes on the bottom. Count the shaded parts: that goes on top.',ex:`${n} of the ${d} equal parts ${n==1?'is':'are'} shaded, so it is ${F(n,d)}.`};
+    }
+    const d=pick([2,3,4,5]),k=r(2,5),tot=d*k,n=d==2?1:r(1,d-1);
+    return {type:'num',text:`What is ${F(n,d)} of ${tot} diamonds?`,vis:`<div class="pile">${GEM.repeat(tot)}</div>`,ans:n*k,hint:`Share the ${tot} diamonds into ${d} equal groups. Then take ${n} group${n>1?'s':''}.`,hv:`<div class="grp">${`<span>${GEM.repeat(k)}</span>`.repeat(d)}</div>`,ex:`${tot} ÷ ${d} = ${k} in each group. ${n} group${n>1?'s':''} of ${k} = ${n*k}.`};
+  }
+};
+
+/* ---------- state ---------- */
+const DEF=()=>({name:'',xp:0,inv:Object.fromEntries(RES.map(k=>[k,0])),made:[],t:Object.fromEntries(ZONES.map(z=>[z.id,{l:1,ok:0,n:0,s:0,m:0}])),b:Array(80).fill(''),snd:true});
+function merge(s){const d=DEF();if(!s||typeof s!='object')return d;
+  return {...d,...s,inv:{...d.inv,...(s.inv||{})},t:Object.fromEntries(Object.keys(d.t).map(k=>[k,{...d.t[k],...((s.t||{})[k]||{})}])),b:Array.isArray(s.b)&&s.b.length==80?s.b.map(x=>RES.includes(x)?x:''):d.b,made:Array.isArray(s.made)?s.made:[]}}
+let S=DEF();
+const save=()=>{try{localStorage.setItem('bmq1',JSON.stringify(S))}catch(e){}};
+
+/* ---------- sound ---------- */
+let AC;
+function tone(f,d=.12,type='square',v=.05,delay=0){if(!S.snd)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+delay;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+const sfx={ok(){tone(660);tone(880,.16,'square',.05,.1)},no(){tone(196,.3,'triangle',.08)},brk(){[0,.07,.14].forEach((t,i)=>tone(150-i*30,.12,'sawtooth',.05,t))},craft(){[523,659,784,1046].forEach((f,i)=>tone(f,.14,'square',.05,i*.09))},tap(){tone(440,.05,'square',.03)}};
+
+/* ---------- HUD ---------- */
+let toastT;
+function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2800)}
+function hud(){
+  $('#inv').innerHTML=RES.map(k=>`<span class="chip" title="${cap(RN[k])}">${block(k,3)}<span>${S.inv[k]}</span></span>`).join('');
+  $('#lvltxt').textContent='Level '+(Math.floor(S.xp/100)+1);
+  $('#xpbar i').style.width=(S.xp%100)+'%';
+}
+const unlocked=z=>!z.need||S.made.includes(z.need);
+const costChips=c=>Object.entries(c).map(([k,v])=>`<span class="chip${S.inv[k]<v?' short':''}">${block(k,3)}${Math.min(S.inv[k],v)}/${v} ${RN[k]}</span>`).join('');
+
+/* ---------- views ---------- */
+let view='map';
+function show(v){
+  view=v;
+  ['map','play','craft','build','parent'].forEach(x=>$('#v-'+x).hidden=x!=v);
+  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==v));
+  ({map:drawMap,craft:drawCraft,build:drawBuild,parent:drawParent}[v]||(()=>{}))();
+  window.scrollTo(0,0);
+}
+function drawMap(){
+  $('#greet').textContent=`${S.name||'Builder'}, where are we mining today?`;
+  const next=RECIPES.find(x=>x.opens&&!S.made.includes(x.id));
+  $('#goal').innerHTML=next?`Next goal: craft a <b>${next.name}</b> (${Object.entries(next.cost).map(([k,v])=>`${v} ${RN[k]}`).join(' + ')}) to open ${ZONES.find(z=>z.id==next.opens).name}.`:'Every zone is open. Mine diamonds for the Crown of the Deep!';
+  $('#zones').innerHTML=ZONES.map(z=>{const u=unlocked(z),T=S.t[z.id],acc=T.n?Math.round(T.ok/T.n*100)+'% right':'Not tried yet';
+    return `<button class="zone${u?'':' locked'}" id="z-${z.id}" data-z="${z.id}">${block(z.res,5)}<h3>${z.name}</h3><p>${z.topic} · drops ${RN[z.res]}</p><p class="lv">${u?`Level ${T.l} of 3 · ${acc}`:`Locked: craft the ${RECIPES.find(x=>x.id==z.need).name}`}</p></button>`}).join('');
+}
+function drawCraft(){
+  $('#recipes').innerHTML=RECIPES.map(x=>{const made=S.made.includes(x.id),can=Object.entries(x.cost).every(([k,v])=>S.inv[k]>=v);
+    const what=x.opens?`Opens ${ZONES.find(z=>z.id==x.opens).name}`:'Trophy';
+    return `<div class="rc${made?' made':''}">${sprite(ICON[x.icon],x.ic)}<div><h3>${x.name}</h3><p>${what}</p></div><div class="cost">${costChips(x.cost)}</div><button id="c-${x.id}" data-c="${x.id}" ${made||!can?'disabled':''}>${made?'Crafted':can?'Craft it':'Need more'}</button></div>`}).join('');
+}
+let tool='wood';
+function drawBuild(){
+  $('#pal').innerHTML=RES.map(k=>`<button id="p-${k}" data-t="${k}" aria-pressed="${tool==k}">${block(k,3)}${cap(RN[k])} ${S.inv[k]}</button>`).join('')+`<button id="p-pick" data-t="pick" aria-pressed="${tool=='pick'}">Pick up</button>`;
+  $('#grid').innerHTML=S.b.map((c,i)=>`<button data-i="${i}" aria-label="${c?cap(RN[c])+' block':'Empty sky'}">${c?block(c,i+1):''}</button>`).join('');
+}
+function drawParent(){
+  $('#ptab').innerHTML=ZONES.map(z=>{const T=S.t[z.id],p=T.n?Math.round(T.ok/T.n*100):0;
+    return `<div class="r"><div><h3>${z.topic}</h3><p>${z.about}</p></div><select id="lv-${z.id}" data-lv="${z.id}" aria-label="${z.topic} level">${[1,2,3].map(n=>`<option value="${n}"${T.l==n?' selected':''}>Level ${n}</option>`).join('')}</select><div><div class="acc"><i style="width:${p}%"></i></div><small>${T.n?`${T.ok} of ${T.n} right (${p}%)`:'No answers yet'}${unlocked(z)?'':' · zone locked'}</small></div></div>`}).join('');
+  $('#pname').value=S.name;$('#psnd').checked=S.snd;$('#rconf').hidden=true;
+}
+
+/* ---------- play ---------- */
+const CRACK=['M4 4 2.8 3 2.2 1.6M4 4l1.2.4','M4 4l1.5.6 1 1.6M4 4 3.6 5.8 2.2 7','M4 4l1.2-1.6 1.6-.6M4 4 2 4.6 .8 4M2.8 3 1.4 3.4'];
+let Z=null,Q=null,inp='',done=false,hits=0,seed=1;
+function drawBlock(){$('#blk').innerHTML=block(Z.res,seed)+`<svg class="ck" viewBox="0 0 8 8" aria-hidden="true">${CRACK.slice(0,hits).map(d=>`<path d="${d}"/>`).join('')}</svg>`;
+  $('#hits').textContent=`Level ${S.t[Z.id].l} · Block: ${'■'.repeat(3-hits)}${'□'.repeat(hits)}`}
+function openZone(id){
+  Z=ZONES.find(z=>z.id==id);hits=0;seed=r(1,999);
+  const m=$('#mine');m.style.setProperty('--m1',Z.c[0]);m.style.setProperty('--m2',Z.c[1]);m.style.setProperty('--mf',Z.c[2]);
+  $('#zname').textContent=Z.name;
+  show('play');drawBlock();nextQ();
+}
+function nextQ(){
+  Q=GEN[Z.id](S.t[Z.id].l);inp='';done=false;
+  $('#qtext').innerHTML=Q.text;$('#qvis').innerHTML=Q.vis||'';
+  $('#hint').hidden=true;$('#hintb').disabled=false;
+  renderAns();
+}
+const show1=v=>Z.id=='frac'&&typeof v=='string'?F(...v.split('/')):v;
+function renderAns(){
+  if(Q.type=='num'){
+    $('#ans').innerHTML=`<div id="disp" aria-live="polite"></div><div id="pad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-k="${n}">${n}</button>`).join('')}<button data-k="del" aria-label="Delete">Del</button><button data-k="0">0</button><button data-k="ok" class="go">OK</button></div>`;
+  }else{
+    $('#ans').innerHTML=`<div id="choices">${Q.choices.map((c,i)=>`<button data-ch="${i}">${show1(c)}</button>`).join('')}</div>`;
+  }
+}
+function burst(){
+  const m=$('#mine'),b=$('#blk'),mr=m.getBoundingClientRect(),br=b.getBoundingClientRect(),cx=br.left-mr.left+br.width/2,cy=br.top-mr.top+br.height/2;
+  for(let i=0;i<12;i++){const p=document.createElement('div');p.className='pt';p.style.background=i%3?COL[Z.res]:'#7d7d7d';p.style.left=cx+'px';p.style.top=cy+'px';p.style.setProperty('--dx',r(-130,130)+'px');p.style.setProperty('--dy',r(-140,40)+'px');m.appendChild(p);setTimeout(()=>p.remove(),900)}
+}
+function submit(val){
+  if(done)return;
+  if(Q.type=='num'&&val==='')return;
+  const ok=Q.type=='num'?+val===Q.ans:val===Q.ans,T=S.t[Z.id];
+  T.n++;done=true;let note='';
+  if(ok){
+    T.ok++;T.s++;T.m=0;S.xp+=10;hits++;sfx.ok();
+    const b=$('#blk');b.classList.remove('hit');void b.offsetWidth;b.classList.add('hit');
+    if(hits>=3){const loot=T.l;S.inv[Z.res]+=loot;burst();sfx.brk();note=`Block smashed! +${loot} ${RN[Z.res]}.`;toast(`+${loot} ${RN[Z.res]}`);hits=0;seed=r(1,999);setTimeout(drawBlock,450)}
+    else drawBlock();
+    if(T.s>=5&&T.l<3){T.l++;T.s=0;note+=` Level up! Harder questions now, and each block drops ${T.l} ${RN[Z.res]}.`;drawBlock()}
+  }else{
+    T.s=0;T.m++;sfx.no();
+    if(T.m>=2&&T.l>1){T.l--;T.m=0;note='Let\'s practise an easier level for a bit.';drawBlock()}
+  }
+  const praise=pick(['Nice mining!','Spot on!','Great work!','Smashed it!','You got it!']);
+  $('#ans').innerHTML=`<div id="fb" class="${ok?'ok':'no'}"><h3>${ok?praise:'Not quite'}</h3>${ok?'':`<p>The answer is <b>${show1(Q.ans)}</b>.</p>`}<p>${Q.ex}</p>${note?`<p class="note">${note.trim()}</p>`:''}<div class="row"><button id="nextb">Next question</button></div></div>`;
+  $('#hintb').disabled=true;
+  $('#nextb').focus();
+  save();hud();
+}
+
+/* ---------- events ---------- */
+document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b){sfx.tap();show(b.dataset.v)}});
+$('#zones').addEventListener('click',e=>{const b=e.target.closest('[data-z]');if(!b)return;const z=ZONES.find(x=>x.id==b.dataset.z);
+  if(unlocked(z)){sfx.tap();openZone(z.id)}else{toast(`Craft the ${RECIPES.find(x=>x.id==z.need).name} first`);show('craft')}});
+$('#ans').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id=='nextb'){sfx.tap();nextQ();return}
+  if(b.dataset.ch!=null){submit(Q.choices[+b.dataset.ch]);return}
+  const k=b.dataset.k;if(!k)return;
+  if(k=='ok')submit(inp);else{sfx.tap();if(k=='del')inp=inp.slice(0,-1);else if(inp.length<5)inp+=k;$('#disp').textContent=inp}});
+$('#hintb').addEventListener('click',()=>{const h=$('#hint');h.innerHTML=Q.hint+(Q.hv||'');h.hidden=false});
+$('#backb').addEventListener('click',()=>show('map'));
+document.addEventListener('keydown',e=>{
+  if(view!='play'||e.target.matches('input,select'))return;
+  if(done){if(e.key=='Enter'&&document.activeElement?.id!='nextb'){e.preventDefault();nextQ()}return}
+  if(Q.type=='num'){
+    if(/^\d$/.test(e.key)&&inp.length<5){inp+=e.key;$('#disp').textContent=inp}
+    else if(e.key=='Backspace'){inp=inp.slice(0,-1);$('#disp').textContent=inp}
+    else if(e.key=='Enter'){e.preventDefault();submit(inp)}
+  }else if(/^[1-4]$/.test(e.key)&&Q.choices[+e.key-1]!=null)submit(Q.choices[+e.key-1]);
+});
+$('#recipes').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;const x=RECIPES.find(y=>y.id==b.dataset.c);
+  if(S.made.includes(x.id)||!Object.entries(x.cost).every(([k,v])=>S.inv[k]>=v))return;
+  Object.entries(x.cost).forEach(([k,v])=>S.inv[k]-=v);S.made.push(x.id);sfx.craft();
+  toast(x.opens?`${x.name} made! ${ZONES.find(z=>z.id==x.opens).name} is open.`:`${x.name} made! Nice trophy.`);
+  save();hud();drawCraft()});
+$('#pal').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;tool=b.dataset.t;sfx.tap();drawBuild()});
+$('#grid').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;const i=+b.dataset.i,c=S.b[i];
+  if(tool=='pick'){if(!c)return;S.inv[c]++;S.b[i]=''}
+  else{if(c==tool)return;if(S.inv[tool]<1){toast(`No ${RN[tool]} left. Go mine some!`);return}S.inv[tool]--;if(c)S.inv[c]++;S.b[i]=tool}
+  sfx.tap();save();hud();drawBuild();$(`#grid [data-i="${i}"]`)?.focus()});
+$('#ptab').addEventListener('change',e=>{const id=e.target.dataset.lv;if(!id)return;const T=S.t[id];T.l=+e.target.value;T.s=0;T.m=0;save();drawParent()});
+$('#pname').addEventListener('input',e=>{S.name=e.target.value.trim().slice(0,20);save()});
+$('#psnd').addEventListener('change',e=>{S.snd=e.target.checked;save()});
+$('#resetb').addEventListener('click',()=>{$('#rconf').hidden=false});
+$('#rno').addEventListener('click',()=>{$('#rconf').hidden=true});
+$('#ryes').addEventListener('click',()=>{const snd=S.snd,name=S.name;S=DEF();S.snd=snd;S.name=name;save();hud();drawParent();toast('Progress reset')});
+
+/* ---------- scene ---------- */
+$('#trees').innerHTML=[40,150,330,470,600,730].map(x=>`<g transform="translate(${x} 0)"><rect x="18" y="168" width="12" height="44" style="fill:var(--trunk)"/><rect y="128" width="48" height="44" style="fill:var(--leaf)"/><rect y="128" width="48" height="10" style="fill:var(--leaf2)"/><rect x="34" y="138" width="14" height="34" style="fill:var(--leafd)"/></g>`).join('');
+let dl='';for(let x=40;x<800;x+=40)dl+=`M${x} 238v62`;dl+='M0 269h800';$('#dl').setAttribute('d',dl);
+$('#sh').innerHTML=`<svg x="200" y="154" width="48" height="72" viewBox="0 0 8 12">${sprite(HERO,HC).replace(/^<svg[^>]*>|<\/svg>$/g,'')}</svg><svg x="262" y="186" width="40" height="40" viewBox="0 0 8 8">${block('gold',11).replace(/^<svg[^>]*>|<\/svg>$/g,'')}</svg><svg x="304" y="186" width="40" height="40" viewBox="0 0 8 8">${block('stone',4).replace(/^<svg[^>]*>|<\/svg>$/g,'')}</svg><svg x="283" y="146" width="40" height="40" viewBox="0 0 8 8">${block('diamond',9).replace(/^<svg[^>]*>|<\/svg>$/g,'')}</svg>`;
+$('#hero2').innerHTML=sprite(HERO,HC);
+
+/* ---------- boot ---------- */
+function start(d){
+  let s=d&&d.inv?d:null;
+  if(!s)try{s=JSON.parse(localStorage.getItem('bmq1'))}catch(e){}
+  S=merge(s);
+  window.claude?.hot?.snapshot?.(()=>S);
+  hud();show('map');
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>

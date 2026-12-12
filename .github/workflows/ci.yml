@@ -1,0 +1,24 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: bmq, POSTGRES_PASSWORD: ci, POSTGRES_DB: bmq }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U bmq" --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://bmq:ci@localhost:5432/bmq
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - run: node server/migrate.js
+      - name: Start server and check health
+        run: |
+          PORT=3000 node server/index.js &
+          for i in $(seq 1 10); do curl -fsS localhost:3000/api/health && exit 0; sleep 1; done
+          exit 1

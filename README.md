@@ -53,7 +53,7 @@ CTID=140 bash create-ct.sh
 It prints a deploy key. Add it under the repo's Settings > Deploy keys (read-only), then:
 
 ```
-pct exec 140 -- bmq-deploy
+pct exec 140 -- /usr/local/sbin/bmq-deploy
 ```
 
 Every later release is the same command. `bmq-deploy` pulls `main`, runs `npm ci`, applies migrations, restarts the service and checks `/api/health`. Pass a branch name to deploy something else: `bmq-deploy my-branch`.

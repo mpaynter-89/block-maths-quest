@@ -39,7 +39,7 @@ pct create "$CTID" "local:vztmpl/$TEMPLATE" \
   --rootfs "$STORAGE:$DISK" \
   --net0 "name=eth0,bridge=$BRIDGE,ip=dhcp,ip6=auto" \
   --onboot 1 --start 1 --tags "webapp" \
-  --description "Block Maths Quest. Repo: $REPO. Deploy: pct exec $CTID -- bmq-deploy"
+  --description "Block Maths Quest. Repo: $REPO. Deploy: pct exec $CTID -- /usr/local/sbin/bmq-deploy"
 
 echo "==> Waiting for network"
 for i in $(seq 1 30); do
@@ -127,6 +127,7 @@ EOF
 cat > /usr/local/sbin/bmq-deploy <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 . /etc/bmq/repo
 BRANCH=${1:-main}
 cd /opt/bmq
@@ -142,12 +143,14 @@ runuser -u bmq -- npm ci --omit=dev --no-audit --no-fund --loglevel=error
 runuser -u bmq -- env DATABASE_URL="$DATABASE_URL" node server/migrate.js
 systemctl restart bmq
 for i in $(seq 1 15); do
-  if curl -fsS http://127.0.0.1/api/health; then echo; echo "Deployed $(runuser -u bmq -- git rev-parse --short HEAD)"; exit 0; fi
+  if curl -fs http://127.0.0.1/api/health; then echo; echo "Deployed $(runuser -u bmq -- git rev-parse --short HEAD)"; exit 0; fi
   sleep 1
 done
 echo "Health check failed. Logs: journalctl -u bmq -n 50" >&2; exit 1
 EOF
 chmod 755 /usr/local/sbin/bmq-deploy
+# pct exec runs with a minimal PATH that skips /usr/local/sbin, so also link it into /usr/bin
+ln -sf /usr/local/sbin/bmq-deploy /usr/bin/bmq-deploy
 
 systemctl daemon-reload
 systemctl enable --quiet bmq bmq-pgdump.timer
@@ -164,6 +167,6 @@ cat <<EOF
 
 $(pct exec "$CTID" -- cat /home/bmq/.ssh/id_ed25519.pub)
 
-2. Then deploy:   pct exec $CTID -- bmq-deploy
+2. Then deploy:   pct exec $CTID -- /usr/local/sbin/bmq-deploy
 3. Open:          http://$IP/
 EOF

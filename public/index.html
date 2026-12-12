@@ -38,6 +38,9 @@ header h1{font-size:clamp(26px,4vw,36px);margin:0;line-height:1.05;color:#fff}
 <h1>Block Maths Quest</h1>
 <div id="lvl"><span id="lvltxt">Level 1</span><div id="xpbar"><i></i></div></div>
 <div id="inv"></div>
+<button id="whob" hidden title="Switch player"></button>
+<style>#whob{min-height:36px;padding:2px 10px;font-size:16px;background:#262626;color:#fff;border-color:#111}
+body.who #inv,body.who #lvl{visibility:hidden}</style>
 </header>
 
 <nav class="band">
@@ -50,6 +53,24 @@ nav button[aria-pressed=true]{background:var(--acc);color:#1d1d1d}
 </nav>
 
 <main>
+<section id="v-who" class="band" hidden>
+<style>
+#v-who{padding-block:28px 48px}
+#v-who h2{margin:0 0 6px;font-size:clamp(28px,3.6vw,38px);line-height:1.05}
+#who-list{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 26px}
+#who-list button{font-size:22px;min-width:150px;min-height:56px}
+#who-list small{font:700 15px Nunito,system-ui,sans-serif;opacity:.75}
+#who-form{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#who-name{font:800 22px Nunito,system-ui,sans-serif;padding:8px 12px;min-height:52px;width:min(100%,320px);border:3px solid var(--edge);background:var(--panel);color:var(--ink)}
+#who-err{color:var(--bad);font-weight:800;min-height:1.5em}
+</style>
+<h2>Who's playing?</h2>
+<p class="lead" id="who-lead">Tap your name, or type a new one to start.</p>
+<div id="who-list"></div>
+<form id="who-form"><label for="who-name" class="px">New player</label><input id="who-name" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="your name"><button type="submit">Start</button></form>
+<p id="who-err" role="alert"></p>
+</section>
+
 <section id="v-map">
 <style>
 #v-map{--sky1:light-dark(#62b6ee,#0a1531);--sky2:light-dark(#c4e9ff,#2a4272);--hill1:light-dark(#a8d3e6,#22365a);--hill2:light-dark(#6fb55a,#1d4a35);--leaf:light-dark(#3f8f2f,#21492a);--leaf2:light-dark(#5cb544,#2c6334);--leafd:light-dark(#2f7424,#153419);--trunk:light-dark(#6b4423,#3d2714);--cloud:light-dark(#ffffff,#33476e);--star:light-dark(transparent,#f4f6ff);--sunc:light-dark(#ffd84a,#e6eaf4)}
@@ -199,8 +220,8 @@ select,input[type=text]{font:600 16px Nunito,sans-serif;min-height:44px;padding:
 <label for="psnd"><input type="checkbox" id="psnd" style="width:24px;height:24px"> Sound effects</label>
 <button id="resetb">Reset all progress</button>
 </div>
-<div id="rconf" hidden><p style="margin:0 0 10px">This wipes resources, crafted items, the base and all scores on this device. Go ahead?</p><div class="row" style="margin:0"><button id="ryes">Yes, reset</button><button id="rno">Cancel</button></div></div>
-<p class="lead" style="margin-top:18px">Progress saves in this browser on this device only.</p>
+<div id="rconf" hidden><p style="margin:0 0 10px">This wipes resources, crafted items, the base and all scores for this player. Go ahead?</p><div class="row" style="margin:0"><button id="ryes">Yes, reset</button><button id="rno">Cancel</button></div></div>
+<p class="lead" id="psave" style="margin-top:18px">Progress saves in this browser on this device only.</p>
 </section>
 </main>
 
@@ -387,7 +408,21 @@ const DEF=()=>({name:'',xp:0,inv:Object.fromEntries(RES.map(k=>[k,0])),made:[],t
 function merge(s){const d=DEF();if(!s||typeof s!='object')return d;
   return {...d,...s,inv:{...d.inv,...(s.inv||{})},t:Object.fromEntries(Object.keys(d.t).map(k=>[k,{...d.t[k],...((s.t||{})[k]||{})}])),b:Array.isArray(s.b)&&s.b.length==80?s.b.map(x=>RES.includes(x)?x:''):d.b,made:Array.isArray(s.made)?s.made:[]}}
 let S=DEF();
-const save=()=>{try{localStorage.setItem('bmq1',JSON.stringify(S))}catch(e){}};
+/* ---------- saving: per player on the server, cached on this device ---------- */
+let USER=null,SERVER=false,pushT=null,OFF=false;
+const ukey=()=>USER?'bmq1:'+USER:'bmq1';
+const norm=u=>String(u||'').trim().toLowerCase().replace(/\s+/g,'-');
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function offline(f){if(f&&!OFF)toast("Can't reach the server. Saving on this device for now.");OFF=f}
+function pushNow(keep){
+  if(!SERVER||!USER)return;clearTimeout(pushT);pushT=null;const u=USER;
+  fetch('/api/players/'+encodeURIComponent(u),{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({state:S}),keepalive:!!keep})
+    .then(r=>{if(!r.ok)throw 0;localStorage.removeItem('bmq1dirty:'+u);offline(false)})
+    .catch(()=>{try{localStorage.setItem('bmq1dirty:'+u,'1')}catch(e){}offline(true)});
+}
+const save=()=>{try{localStorage.setItem(ukey(),JSON.stringify(S))}catch(e){}if(SERVER&&USER){clearTimeout(pushT);pushT=setTimeout(pushNow,800)}};
+addEventListener('pagehide',()=>{if(pushT)pushNow(true)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&pushT)pushNow(true)});
 
 /* ---------- sound ---------- */
 let AC;
@@ -409,9 +444,10 @@ const costChips=c=>Object.entries(c).map(([k,v])=>`<span class="chip${S.inv[k]<v
 let view='map';
 function show(v){
   view=v;
-  ['map','play','craft','build','parent'].forEach(x=>$('#v-'+x).hidden=x!=v);
+  ['who','map','play','craft','build','parent'].forEach(x=>$('#v-'+x).hidden=x!=v);
+  $('nav').style.display=v=='who'?'none':'';document.body.classList.toggle('who',v=='who');
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==v));
-  ({map:drawMap,craft:drawCraft,build:drawBuild,parent:drawParent}[v]||(()=>{}))();
+  ({who:drawWho,map:drawMap,craft:drawCraft,build:drawBuild,parent:drawParent}[v]||(()=>{}))();
   window.scrollTo(0,0);
 }
 function drawMap(){
@@ -519,7 +555,7 @@ $('#grid').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(
   else{if(c==tool)return;if(S.inv[tool]<1){toast(`No ${RN[tool]} left. Go mine some!`);return}S.inv[tool]--;if(c)S.inv[c]++;S.b[i]=tool}
   sfx.tap();save();hud();drawBuild();$(`#grid [data-i="${i}"]`)?.focus()});
 $('#ptab').addEventListener('change',e=>{const id=e.target.dataset.lv;if(!id)return;const T=S.t[id];T.l=+e.target.value;T.s=0;T.m=0;save();drawParent()});
-$('#pname').addEventListener('input',e=>{S.name=e.target.value.trim().slice(0,20);save()});
+$('#pname').addEventListener('input',e=>{S.name=e.target.value.trim().slice(0,20);save();whoBtn()});
 $('#psnd').addEventListener('change',e=>{S.snd=e.target.checked;save()});
 $('#resetb').addEventListener('click',()=>{$('#rconf').hidden=false});
 $('#rno').addEventListener('click',()=>{$('#rconf').hidden=true});
@@ -532,12 +568,46 @@ $('#sh').innerHTML=`<svg x="200" y="154" width="48" height="72" viewBox="0 0 8 1
 $('#hero2').innerHTML=sprite(HERO,HC);
 
 /* ---------- boot ---------- */
-function start(d){
-  let s=d&&d.inv?d:null;
-  if(!s)try{s=JSON.parse(localStorage.getItem('bmq1'))}catch(e){}
-  S=merge(s);
+function whoBtn(){
+  $('#whob').hidden=!(SERVER&&USER);
+  $('#whob').textContent=(S.name||USER||'')+' · Switch';
+  $('#psave').textContent=SERVER&&USER?`Progress saves on the home server as player "${USER}", so it follows them to any device.`:'Progress saves in this browser on this device only.';
+}
+async function drawWho(){
+  $('#who-err').textContent='';$('#who-name').value='';
+  let rows=[];try{const r=await fetch('/api/players',{cache:'no-store'});if(r.ok)rows=await r.json()}catch(e){}
+  $('#who-list').innerHTML=rows.map(p=>`<button type="button" data-u="${esc(p.username)}">${esc(p.name||p.username)} <small>Lv ${Math.floor((p.xp||0)/100)+1}</small></button>`).join('');
+  $('#who-lead').textContent=rows.length?'Tap your name, or type a new one to start.':'Type your name to start.';
+}
+async function pickUser(u,display){
+  u=norm(u);let s=null,local=null;
+  try{local=JSON.parse(localStorage.getItem('bmq1:'+u))}catch(e){}
+  try{const r=await fetch('/api/players/'+encodeURIComponent(u),{cache:'no-store'});
+    if(r.ok)s=(await r.json()).state;else if(r.status!=404)throw 0;
+  }catch(e){s=local;offline(true)}
+  if(localStorage.getItem('bmq1dirty:'+u)&&local)s=local; // unsent changes from last time win
+  const isNew=!s;
+  if(isNew){ // the first new player on this device takes over any old single-player save
+    try{const old=JSON.parse(localStorage.getItem('bmq1'));if(old&&old.inv){s=old;localStorage.removeItem('bmq1')}}catch(e){}
+  }
+  USER=u;try{localStorage.setItem('bmqUser',u)}catch(e){}
+  S=merge(s);if(isNew&&display)S.name=display.slice(0,20);
+  save();pushNow();hud();whoBtn();show('map');
+}
+$('#who-list').addEventListener('click',e=>{const b=e.target.closest('button');if(b)pickUser(b.dataset.u)});
+$('#who-form').addEventListener('submit',e=>{e.preventDefault();const raw=$('#who-name').value.trim(),u=norm(raw);
+  if(!/^[a-z0-9_-]{1,20}$/.test(u)){$('#who-err').textContent='Use letters and numbers only, up to 20.';return}pickUser(u,raw)});
+$('#whob').addEventListener('click',()=>{pushNow();USER=null;try{localStorage.removeItem('bmqUser')}catch(e){}whoBtn();show('who')});
+async function start(d){
+  const hs=d&&d.inv?d:null;
+  try{const r=await fetch('/api/health',{cache:'no-store'});SERVER=r.ok&&(await r.json()).db=='up'}catch(e){SERVER=false}
   window.claude?.hot?.snapshot?.(()=>S);
-  hud();show('map');
+  if(!SERVER||hs){ // no server (opened as a file, or the database is down): play on this device only
+    let s=hs;if(!s)try{s=JSON.parse(localStorage.getItem('bmq1'))}catch(e){}
+    S=merge(s);hud();whoBtn();show('map');return;
+  }
+  const last=localStorage.getItem('bmqUser');
+  if(last)pickUser(last);else show('who');
 }
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }

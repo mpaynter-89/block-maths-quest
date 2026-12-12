@@ -2,6 +2,7 @@ import express from 'express';
 import pg from 'pg';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { playersRouter } from './players.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -32,7 +33,14 @@ app.get('/api/health', async (_req, res) => {
   res.status(out.ok ? 200 : 503).json(out);
 });
 
-// Add API routes here, e.g. app.use('/api/progress', progressRouter)
+app.use('/api/players', playersRouter(db));
+// Add more API routes here
+
+app.use('/api', (_req, res) => res.status(404).json({ error: 'not found' }));
+app.use('/api', (err, _req, res, _next) => {
+  console.error(err);
+  res.status(err.status || 500).json({ error: err.status ? err.message : 'server error' });
+});
 
 app.use(express.static(path.join(__dirname, '..', 'public'), { extensions: ['html'] }));
 

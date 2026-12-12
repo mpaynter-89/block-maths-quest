@@ -89,6 +89,6 @@ Inside the container:
 | App code | `/opt/bmq` (user `bmq`) |
 | Secrets | `/etc/bmq/env` (DB password lives only here) |
 | Logs | `journalctl -u bmq -f` |
-| DB dumps | `/var/backups/bmq`, nightly 02:40, kept 14 days |
+| DB dumps | `/var/backups/bmq`, nightly 02:40 Sydney time, kept 14 days |
 | Deploy state | `/var/lib/bmq` (`branch` it follows, `bad` commit it won't retry) |
 | DB shell | `runuser -u postgres -- psql bmq` |

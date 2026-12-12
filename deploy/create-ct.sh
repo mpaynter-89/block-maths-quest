@@ -22,7 +22,7 @@ if [ -n "$IP" ]; then
   [ -n "$GW" ] || { echo "Set GW too, e.g. IP=$IP GW=192.168.88.1" >&2; exit 1; }
   NET0="name=eth0,bridge=$BRIDGE,ip=$IP,gw=$GW"
 else
-  NET0="name=eth0,bridge=$BRIDGE,ip=dhcp,ip6=auto"
+  NET0="name=eth0,bridge=$BRIDGE,ip=dhcp"  # no ip6=auto: DHCPv6 hung networking.service on CT 140
 fi
 # Default to the same storage as the existing hmdm container (130)
 STORAGE=${STORAGE:-$(pct config 130 2>/dev/null | sed -n 's/^rootfs: \([^:]*\):.*/\1/p')}

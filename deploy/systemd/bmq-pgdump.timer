@@ -1,8 +1,8 @@
 [Unit]
-Description=Nightly bmq database dump (before the 03:00 vzdump window)
+Description=Nightly bmq database dump (before the 03:50 vzdump of CT 140)
 
 [Timer]
-OnCalendar=*-*-* 02:40
+OnCalendar=*-*-* 02:40 Australia/Sydney
 Persistent=true
 
 [Install]

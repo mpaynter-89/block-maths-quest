@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Deploy Block Maths Quest from GitHub inside the container.
+#
+#   bmq-deploy               deploy the latest main
+#   bmq-deploy my-branch     deploy a branch (auto-deploy then follows that branch)
+#   bmq-deploy --if-changed  what the 5-minute timer runs: only acts on new commits
+#
+# Steps: fetch, install tools from the repo, npm ci, migrate, restart, health check.
+# If the health check fails, it goes back to the commit that was running before
+# and won't auto-deploy the bad commit again. Database migrations are not undone
+# by a rollback, so keep them additive (new tables/columns), never destructive.
+set -uo pipefail
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+APP=/opt/bmq
+STATE=/var/lib/bmq
+mkdir -p "$STATE"
+. /etc/bmq/repo
+
+exec 9>/run/bmq-deploy.lock
+flock -n 9 || { echo "Another deploy is already running."; exit 0; }
+
+AUTO=0
+if [ "${1:-}" = "--if-changed" ]; then AUTO=1; shift; fi
+if [ -n "${1:-}" ]; then BRANCH=$1
+elif [ -f "$STATE/branch" ]; then BRANCH=$(cat "$STATE/branch")
+else BRANCH=main; fi
+
+g() { runuser -u bmq -- git -C "$APP" "$@"; }
+log() { echo "bmq-deploy: $*"; }
+
+if [ ! -d "$APP/.git" ]; then
+  runuser -u bmq -- git clone --quiet "$REPO" "$APP" || exit 1
+fi
+g fetch --quiet origin "$BRANCH" || { log "git fetch failed"; exit 1; }
+PREV=$(g rev-parse HEAD)
+NEW=$(g rev-parse FETCH_HEAD)
+
+if [ "$AUTO" = 1 ]; then
+  [ "$PREV" = "$NEW" ] && exit 0
+  if [ "$(cat "$STATE/bad" 2>/dev/null)" = "$NEW" ]; then exit 0; fi  # already failed once, wait for a fix
+  log "new commit on $BRANCH: $(g log -1 --format='%h %s' "$NEW")"
+fi
+
+health() {
+  for _ in $(seq 1 20); do
+    curl -fs http://127.0.0.1/api/health && { echo; return 0; }
+    sleep 1
+  done
+  return 1
+}
+
+# Put the working tree on a commit and bring the app up on it
+run_commit() {
+  g checkout --quiet -B "$BRANCH" "$1" && g reset --quiet --hard "$1" || return 1
+  if [ -f "$APP/deploy/install-tools.sh" ]; then bash "$APP/deploy/install-tools.sh" || return 1; fi
+  (cd "$APP" && runuser -u bmq -- npm ci --omit=dev --no-audit --no-fund --update-notifier=false --loglevel=error) || return 1
+  ( . /etc/bmq/env && cd "$APP" && runuser -u bmq -- env DATABASE_URL="$DATABASE_URL" node server/migrate.js ) || return 1
+  systemctl restart bmq 9>&- || return 1  # 9>&-: never hand the deploy lock to anything long-lived
+  health
+}
+
+if run_commit "$NEW"; then
+  echo "$BRANCH" > "$STATE/branch"
+  rm -f "$STATE/bad"
+  log "deployed $(g rev-parse --short HEAD) ($BRANCH)"
+  exit 0
+fi
+
+log "deploy of $(g rev-parse --short "$NEW") FAILED. Logs: journalctl -u bmq -n 50"
+echo "$NEW" > "$STATE/bad"
+if [ "$PREV" != "$NEW" ]; then
+  log "rolling back to $(g rev-parse --short "$PREV")"
+  if run_commit "$PREV"; then log "rolled back, the previous version is running"
+  else log "rollback ALSO failed, the app may be down"; fi
+fi
+exit 1

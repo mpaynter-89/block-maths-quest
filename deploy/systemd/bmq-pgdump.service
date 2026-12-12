@@ -1,0 +1,7 @@
+[Unit]
+Description=Dump the bmq database
+
+[Service]
+Type=oneshot
+User=postgres
+ExecStart=/bin/sh -c 'pg_dump -Fc bmq > /var/backups/bmq/bmq-$(date +%%F).dump && find /var/backups/bmq -name "*.dump" -mtime +14 -delete'

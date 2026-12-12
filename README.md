@@ -26,6 +26,8 @@ server/players.js        /api/players save and load
 server/migrate.js        applies db/migrations/*.sql once each, in order
 db/migrations/           001_app_meta.sql, 002_players.sql ... add 003_xxx.sql next
 deploy/create-ct.sh      builds the Proxmox LXC (run on the host)
+deploy/bmq-deploy        deploy script, installed into the container on each deploy
+deploy/install-tools.sh  installs bmq-deploy and deploy/systemd/* units
 compose.yaml, Dockerfile local dev only
 ```
 
@@ -53,10 +55,30 @@ CTID=140 bash create-ct.sh
 It prints a deploy key. Add it under the repo's Settings > Deploy keys (read-only), then:
 
 ```
-pct exec 140 -- /usr/local/sbin/bmq-deploy
+pct exec 140 -- bmq-deploy
 ```
 
-Every later release is the same command. `bmq-deploy` pulls `main`, runs `npm ci`, applies migrations, restarts the service and checks `/api/health`. Pass a branch name to deploy something else: `bmq-deploy my-branch`.
+### Deploying changes
+
+After that first deploy, **merging to `main` is the deploy**. A timer in the container checks GitHub every 5 minutes and runs `bmq-deploy --if-changed` when there's a new commit. `bmq-deploy`:
+
+1. fetches the branch and puts the code on the new commit
+2. reinstalls its own script and the systemd units from `deploy/` (so changes to the deploy tooling ship like app code)
+3. runs `npm ci`, applies new migrations, restarts the app and checks `/api/health`
+4. if the health check fails, goes back to the commit that was running and stops auto-deploying that bad commit until a newer one lands
+
+Rollback doesn't undo database migrations, so keep migrations additive: add tables and columns, don't drop or rename in the same release.
+
+Handy commands on the Proxmox host:
+
+| What | Command |
+|---|---|
+| Deploy now (no waiting) | `pct exec 140 -- bmq-deploy` |
+| Try a branch | `pct exec 140 -- bmq-deploy my-branch` (auto-deploy then follows that branch) |
+| Back to main | `pct exec 140 -- bmq-deploy main` |
+| What auto-deploy did | `pct exec 140 -- journalctl -u bmq-autodeploy -n 30` |
+| Next check | `pct exec 140 -- systemctl list-timers bmq-autodeploy.timer` |
+| Pause auto-deploy | `pct exec 140 -- systemctl disable --now bmq-autodeploy.timer` |
 
 Inside the container:
 
@@ -66,4 +88,5 @@ Inside the container:
 | Secrets | `/etc/bmq/env` (DB password lives only here) |
 | Logs | `journalctl -u bmq -f` |
 | DB dumps | `/var/backups/bmq`, nightly 02:40, kept 14 days |
+| Deploy state | `/var/lib/bmq` (`branch` it follows, `bad` commit it won't retry) |
 | DB shell | `runuser -u postgres -- psql bmq` |

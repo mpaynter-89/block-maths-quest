@@ -1,0 +1,8 @@
+[Unit]
+Description=Deploy Block Maths Quest if GitHub has new commits
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/bmq-deploy --if-changed

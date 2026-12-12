@@ -39,7 +39,7 @@ pct create "$CTID" "local:vztmpl/$TEMPLATE" \
   --rootfs "$STORAGE:$DISK" \
   --net0 "name=eth0,bridge=$BRIDGE,ip=dhcp,ip6=auto" \
   --onboot 1 --start 1 --tags "webapp" \
-  --description "Block Maths Quest. Repo: $REPO. Deploy: pct exec $CTID -- /usr/local/sbin/bmq-deploy"
+  --description "Block Maths Quest. Repo: $REPO. Deploy: pct exec $CTID -- bmq-deploy (auto every 5 min)"
 
 echo "==> Waiting for network"
 for i in $(seq 1 30); do
@@ -80,81 +80,20 @@ install -d -m 700 -o bmq -g bmq /home/bmq/.ssh
 ssh-keyscan -t ed25519 github.com 2>/dev/null > /home/bmq/.ssh/known_hosts
 chown bmq:bmq /home/bmq/.ssh/known_hosts
 
-# systemd service
-cat > /etc/systemd/system/bmq.service <<'EOF'
-[Unit]
-Description=Block Maths Quest
-After=network-online.target postgresql.service
-Wants=network-online.target postgresql.service
-
-[Service]
-User=bmq
-WorkingDirectory=/opt/bmq
-EnvironmentFile=/etc/bmq/env
-ExecStart=/usr/bin/node server/index.js
-Restart=on-failure
-RestartSec=3
-AmbientCapabilities=CAP_NET_BIND_SERVICE
-NoNewPrivileges=true
-ProtectSystem=strict
-ProtectHome=true
-PrivateTmp=true
-
-[Install]
-WantedBy=multi-user.target
-EOF
-
-# Nightly pg_dump before the 03:00 backup window, keeps 14 days
-cat > /etc/systemd/system/bmq-pgdump.service <<'EOF'
-[Unit]
-Description=Dump the bmq database
-[Service]
-Type=oneshot
-User=postgres
-ExecStart=/bin/sh -c 'pg_dump -Fc bmq > /var/backups/bmq/bmq-$(date +%%F).dump && find /var/backups/bmq -name "*.dump" -mtime +14 -delete'
-EOF
-cat > /etc/systemd/system/bmq-pgdump.timer <<'EOF'
-[Unit]
-Description=Nightly bmq database dump
-[Timer]
-OnCalendar=*-*-* 02:40
-Persistent=true
-[Install]
-WantedBy=timers.target
-EOF
-
-# Deploy command: pull, install, migrate, restart, health check
+# Bootstrap deploy command. The real one lives in the repo (deploy/bmq-deploy):
+# this clones the repo on first run and hands over, and the repo's script then
+# replaces this file with itself, so later changes arrive with each deploy.
 cat > /usr/local/sbin/bmq-deploy <<'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
+#!/bin/sh
+set -e
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 . /etc/bmq/repo
-BRANCH=${1:-main}
-cd /opt/bmq
-if [ ! -d .git ]; then
-  runuser -u bmq -- git clone --branch "$BRANCH" "$REPO" /opt/bmq
-else
-  runuser -u bmq -- git fetch --quiet origin "$BRANCH"
-  runuser -u bmq -- git checkout --quiet "$BRANCH"
-  runuser -u bmq -- git merge --ff-only --quiet "origin/$BRANCH"
-fi
-runuser -u bmq -- npm ci --omit=dev --no-audit --no-fund --loglevel=error
-. /etc/bmq/env
-runuser -u bmq -- env DATABASE_URL="$DATABASE_URL" node server/migrate.js
-systemctl restart bmq
-for i in $(seq 1 15); do
-  if curl -fs http://127.0.0.1/api/health; then echo; echo "Deployed $(runuser -u bmq -- git rev-parse --short HEAD)"; exit 0; fi
-  sleep 1
-done
-echo "Health check failed. Logs: journalctl -u bmq -n 50" >&2; exit 1
+[ -d /opt/bmq/.git ] || runuser -u bmq -- git clone --quiet "$REPO" /opt/bmq
+exec bash /opt/bmq/deploy/bmq-deploy "$@"
 EOF
 chmod 755 /usr/local/sbin/bmq-deploy
 # pct exec runs with a minimal PATH that skips /usr/local/sbin, so also link it into /usr/bin
 ln -sf /usr/local/sbin/bmq-deploy /usr/bin/bmq-deploy
-
-systemctl daemon-reload
-systemctl enable --quiet bmq bmq-pgdump.timer
-systemctl start bmq-pgdump.timer
 INNER
 
 IP=$(pct exec "$CTID" -- hostname -I | awk '{print $1}')
@@ -167,6 +106,7 @@ cat <<EOF
 
 $(pct exec "$CTID" -- cat /home/bmq/.ssh/id_ed25519.pub)
 
-2. Then deploy:   pct exec $CTID -- /usr/local/sbin/bmq-deploy
+2. Then deploy:   pct exec $CTID -- bmq-deploy
+   After that, merges to main deploy themselves within 5 minutes.
 3. Open:          http://$IP/
 EOF

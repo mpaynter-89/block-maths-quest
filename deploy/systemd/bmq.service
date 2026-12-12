@@ -1,0 +1,20 @@
+[Unit]
+Description=Block Maths Quest
+After=network-online.target postgresql.service
+Wants=network-online.target postgresql.service
+
+[Service]
+User=bmq
+WorkingDirectory=/opt/bmq
+EnvironmentFile=/etc/bmq/env
+ExecStart=/usr/bin/node server/index.js
+Restart=on-failure
+RestartSec=3
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
